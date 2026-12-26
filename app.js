@@ -355,7 +355,6 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
 <body>
   <main>
     <h1>مواقع المشاريع</h1>
-    <p class="notice">نسخة مشاهدة فقط - لا يمكن الإضافة أو التعديل</p>
     <div id="list"></div>
   </main>
   <script>
