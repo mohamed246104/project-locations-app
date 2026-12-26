@@ -248,6 +248,18 @@ document.querySelector("#clearButton").addEventListener("click", () => {
   }
 });
 
+document.querySelector("#exportPdfButton").addEventListener("click", () => {
+  if (!projects.length) {
+    showToast("لا توجد مواقع لتصديرها");
+    return;
+  }
+
+  const previousTitle = document.title;
+  document.title = "قائمة مواقع المشروعات";
+  window.print();
+  document.title = previousTitle;
+});
+
 document.querySelector("#themeButton").addEventListener("click", () => {
   document.documentElement.classList.toggle("dark");
   localStorage.setItem("projectLocationsTheme", document.documentElement.classList.contains("dark") ? "dark" : "light");

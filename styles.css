@@ -242,6 +242,17 @@ button {
   font-size: 13px;
 }
 
+.saved-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved-actions .secondary-button {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
 .project-list {
   display: grid;
   gap: 10px;
@@ -371,5 +382,70 @@ button {
 
   .coordinates-panel button {
     width: 100%;
+  }
+}
+
+@media print {
+  :root,
+  :root.dark {
+    --bg: #ffffff;
+    --card: #ffffff;
+    --text: #111111;
+    --muted: #555555;
+    --border: #cccccc;
+  }
+
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .shell {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .topbar,
+  .form-card,
+  .saved-actions,
+  .project-actions button {
+    display: none !important;
+  }
+
+  .layout {
+    display: block;
+  }
+
+  .saved-card {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .card-heading {
+    margin-bottom: 14px;
+  }
+
+  .project-list {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .project-item {
+    break-inside: avoid;
+    margin-bottom: 8px;
+  }
+
+  .project-actions {
+    margin-top: 8px;
+  }
+
+  a {
+    color: #000000;
   }
 }
