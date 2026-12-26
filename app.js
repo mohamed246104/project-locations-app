@@ -291,16 +291,6 @@ projectList.addEventListener("click", async (event) => {
   }
 });
 
-document.querySelector("#clearButton").addEventListener("click", () => {
-  if (!projects.length) return;
-  if (window.confirm("هل تريد مسح جميع المواقع المحفوظة؟")) {
-    projects = [];
-    localStorage.removeItem(storageKey);
-    render();
-    showToast("تم مسح المواقع");
-  }
-});
-
 document.querySelector("#cancelEditButton").addEventListener("click", () => {
   resetEditMode();
   locationHint.textContent = "يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.";
