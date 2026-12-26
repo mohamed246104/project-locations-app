@@ -5,9 +5,65 @@ const locationUrl = document.querySelector("#locationUrl");
 const locationHint = document.querySelector("#locationHint");
 const toast = document.querySelector("#toast");
 const storageKey = "projectLocations";
+const supabaseUrl = "https://inscougnwtpzxplswjpy.supabase.co";
+const supabaseKey = "sb_publishable_hkEC-XeXE-piJq1GTeWVfQ_ZCijPTtg";
 
 let projects = JSON.parse(localStorage.getItem(storageKey) || "[]");
 let editingIndex = null;
+
+async function supabaseRequest(path, options = {}) {
+  const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+async function loadCloudProjects() {
+  const localProjects = JSON.parse(localStorage.getItem(storageKey) || "[]");
+
+  try {
+    const cloudProjects = await supabaseRequest("project_locations?select=*&order=created_at.desc");
+
+    if (!cloudProjects.length && localProjects.length) {
+      for (const project of [...localProjects].reverse()) {
+        await supabaseRequest("project_locations", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            name: project.name,
+            number: project.number,
+            city: project.city,
+            url: project.url,
+            coordinates: project.coordinates || ""
+          })
+        });
+      }
+
+      projects = await supabaseRequest("project_locations?select=*&order=created_at.desc");
+    } else {
+      projects = cloudProjects;
+    }
+
+    localStorage.setItem(storageKey, JSON.stringify(projects));
+  } catch (error) {
+    console.error(error);
+    showToast("تعذر الاتصال بقاعدة البيانات السحابية");
+  }
+
+  render();
+}
 
 function showToast(message) {
   toast.textContent = message;
@@ -69,7 +125,6 @@ function render() {
         <button type="button" data-copy="${index}">نسخ الرابط</button>
         <button type="button" data-share="${index}">مشاركة</button>
         <button type="button" data-edit="${index}">تعديل</button>
-        <button type="button" data-delete="${index}">حذف</button>
       </div>
     </article>
   `).join("");
@@ -202,7 +257,7 @@ document.querySelector("#locateButton").addEventListener("click", () => {
   );
 });
 
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const data = new FormData(form);
@@ -217,40 +272,45 @@ form.addEventListener("submit", (event) => {
   }
 
   const wasEditing = editingIndex !== null;
+  const coordinates = coordinatesFromUrl(url);
 
-  if (wasEditing) {
-    projects[editingIndex] = {
-      ...projects[editingIndex],
-      name,
-      number,
-      city,
-      url,
-      coordinates: coordinatesFromUrl(url),
-      updatedAt: new Date().toISOString()
-    };
-  } else {
-    projects.unshift({
-      name,
-      number,
-      city,
-      url,
-      coordinates: coordinatesFromUrl(url),
-      createdAt: new Date().toISOString()
-    });
+  try {
+    if (wasEditing) {
+      const project = projects[editingIndex];
+      await supabaseRequest(`project_locations?id=eq.${encodeURIComponent(project.id)}&select=*`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          name,
+          number,
+          city,
+          url,
+          coordinates,
+          updated_at: new Date().toISOString()
+        })
+      });
+    } else {
+      await supabaseRequest("project_locations", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ name, number, city, url, coordinates })
+      });
+    }
+
+    await loadCloudProjects();
+    resetEditMode();
+    locationHint.textContent = "يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.";
+    showToast(wasEditing ? "تم تعديل الموقع" : "تم حفظ الموقع");
+  } catch (error) {
+    console.error(error);
+    showToast("تعذر حفظ التعديل في قاعدة البيانات");
   }
-
-  localStorage.setItem(storageKey, JSON.stringify(projects));
-  resetEditMode();
-  locationHint.textContent = "يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.";
-  render();
-  showToast(wasEditing ? "تم تعديل الموقع" : "تم حفظ الموقع");
 });
 
 projectList.addEventListener("click", async (event) => {
   const copyButton = event.target.closest("[data-copy]");
   const shareButton = event.target.closest("[data-share]");
   const editButton = event.target.closest("[data-edit]");
-  const deleteButton = event.target.closest("[data-delete]");
 
   if (editButton) {
     startEdit(Number(editButton.dataset.edit));
@@ -283,12 +343,6 @@ projectList.addEventListener("click", async (event) => {
     }
   }
 
-  if (deleteButton) {
-    projects.splice(Number(deleteButton.dataset.delete), 1);
-    localStorage.setItem(storageKey, JSON.stringify(projects));
-    render();
-    showToast("تم حذف الموقع");
-  }
 });
 
 document.querySelector("#cancelEditButton").addEventListener("click", () => {
@@ -387,4 +441,4 @@ if (localStorage.getItem("projectLocationsTheme") === "dark") {
   document.documentElement.classList.add("dark");
 }
 
-render();
+loadCloudProjects();
