@@ -13,7 +13,6 @@ let projects = JSON.parse(localStorage.getItem(storageKey) || "[]");
 let editingIndex = null;
 let authSession = JSON.parse(localStorage.getItem(sessionKey) || "null");
 let userRole = null;
-const isManagerView = new URLSearchParams(window.location.search).get("view") === "manager";
 
 async function authRequest(path, body) {
   const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
@@ -60,7 +59,7 @@ async function loadAuthorizedApp() {
 
   try {
     const access = await supabaseRequest(`app_access?select=role&user_id=eq.${encodeURIComponent(authSession.user.id)}`);
-    if (!access.length || !["admin", "manager"].includes(access[0].role)) {
+    if (!access.length || access[0].role !== "admin") {
       clearSession();
       document.querySelector("#loginMessage").textContent = "هذا الحساب غير مفعّل للوصول. تواصل مع مسؤول النظام.";
       return false;
@@ -71,9 +70,7 @@ async function loadAuthorizedApp() {
     document.querySelector("#appShell").hidden = false;
     document.querySelector("#formCard").hidden = userRole !== "admin" || isManagerView;
     document.querySelector("#managerLinkButton").hidden = userRole !== "admin";
-    const isReadOnly = userRole === "manager" || isManagerView;
-    document.querySelector("#roleBadge").textContent = isReadOnly ? "مشاهدة فقط" : "مدير النظام";
-    document.querySelector("#managerLinkButton").hidden = isReadOnly;
+    document.querySelector("#roleBadge").textContent = "حسابي";
     await loadCloudProjects();
     if (!window.cloudRefreshTimer) {
       window.cloudRefreshTimer = window.setInterval(() => {
@@ -115,7 +112,7 @@ async function loadCloudProjects() {
   try {
     const cloudProjects = await supabaseRequest("project_locations?select=*&order=created_at.desc");
 
-    if (!cloudProjects.length && localProjects.length && userRole === "admin" && !isManagerView) {
+    if (!cloudProjects.length && localProjects.length && userRole === "admin") {
       for (const project of [...localProjects].reverse()) {
         await supabaseRequest("project_locations", {
           method: "POST",
@@ -186,7 +183,7 @@ function coordinatesFromUrl(value) {
 
 function render() {
   recordCount.textContent = `${projects.length} ${projects.length === 1 ? "موقع" : "مواقع"}`;
-  const canEdit = userRole === "admin" && !isManagerView;
+  const canEdit = userRole === "admin";
 
   if (!projects.length) {
     projectList.innerHTML = `<div class="empty">لا توجد مواقع محفوظة بعد.${canEdit ? "<br />أضف موقعًا للبدء." : ""}</div>`;
@@ -442,13 +439,6 @@ document.querySelector("#exportPdfButton").addEventListener("click", () => {
   document.title = "قائمة مواقع المشاريع";
   window.print();
   document.title = previousTitle;
-});
-
-document.querySelector("#managerLinkButton").addEventListener("click", async () => {
-  const url = new URL(window.location.href);
-  url.searchParams.set("view", "manager");
-  await copyText(url.href);
-  showToast("تم نسخ رابط المدير؛ أرسله مع حساب مشاهدة فقط");
 });
 
 document.querySelector("#loginForm").addEventListener("submit", async (event) => {
