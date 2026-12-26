@@ -5,18 +5,97 @@ const locationUrl = document.querySelector("#locationUrl");
 const locationHint = document.querySelector("#locationHint");
 const toast = document.querySelector("#toast");
 const storageKey = "projectLocations";
+const sessionKey = "projectLocationsAuth";
 const supabaseUrl = "https://inscougnwtpzxplswjpy.supabase.co";
 const supabaseKey = "sb_publishable_hkEC-XeXE-piJq1GTeWVfQ_ZCijPTtg";
 
 let projects = JSON.parse(localStorage.getItem(storageKey) || "[]");
 let editingIndex = null;
+let authSession = JSON.parse(localStorage.getItem(sessionKey) || "null");
+let userRole = null;
+const isManagerView = new URLSearchParams(window.location.search).get("view") === "manager";
+
+async function authRequest(path, body) {
+  const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
+    method: "POST",
+    headers: { apikey: supabaseKey, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.msg || result.message || result.error_description || "تعذر تسجيل الدخول");
+  return result;
+}
+
+async function refreshSession() {
+  if (!authSession?.refresh_token) return false;
+  try {
+    const result = await authRequest("token?grant_type=refresh_token", {
+      refresh_token: authSession.refresh_token
+    });
+    authSession = { ...result, expires_at: Math.floor(Date.now() / 1000) + result.expires_in };
+    localStorage.setItem(sessionKey, JSON.stringify(authSession));
+    return true;
+  } catch (error) {
+    console.error(error);
+    clearSession();
+    return false;
+  }
+}
+
+function clearSession() {
+  authSession = null;
+  userRole = null;
+  localStorage.removeItem(sessionKey);
+  document.querySelector("#appShell").hidden = true;
+  document.querySelector("#authPanel").hidden = false;
+}
+
+async function loadAuthorizedApp() {
+  if (!authSession?.access_token) return false;
+
+  if (authSession.expires_at && authSession.expires_at * 1000 < Date.now() + 30000) {
+    const refreshed = await refreshSession();
+    if (!refreshed) return false;
+  }
+
+  try {
+    const access = await supabaseRequest(`app_access?select=role&user_id=eq.${encodeURIComponent(authSession.user.id)}`);
+    if (!access.length || !["admin", "manager"].includes(access[0].role)) {
+      clearSession();
+      document.querySelector("#loginMessage").textContent = "هذا الحساب غير مفعّل للوصول. تواصل مع مسؤول النظام.";
+      return false;
+    }
+
+    userRole = access[0].role;
+    document.querySelector("#authPanel").hidden = true;
+    document.querySelector("#appShell").hidden = false;
+    document.querySelector("#formCard").hidden = userRole !== "admin" || isManagerView;
+    document.querySelector("#managerLinkButton").hidden = userRole !== "admin";
+    const isReadOnly = userRole === "manager" || isManagerView;
+    document.querySelector("#roleBadge").textContent = isReadOnly ? "مشاهدة فقط" : "مدير النظام";
+    document.querySelector("#managerLinkButton").hidden = isReadOnly;
+    await loadCloudProjects();
+    if (!window.cloudRefreshTimer) {
+      window.cloudRefreshTimer = window.setInterval(() => {
+        if (authSession?.access_token && userRole && document.visibilityState === "visible") {
+          loadCloudProjects();
+        }
+      }, 15000);
+    }
+    return true;
+  } catch (error) {
+    console.error(error);
+    document.querySelector("#loginMessage").textContent = "تعذر التحقق من صلاحية الحساب. تأكد من إعداد قاعدة البيانات.";
+    return false;
+  }
+}
 
 async function supabaseRequest(path, options = {}) {
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     ...options,
     headers: {
       apikey: supabaseKey,
-      Authorization: `Bearer ${supabaseKey}`,
+      Authorization: `Bearer ${authSession?.access_token || supabaseKey}`,
       "Content-Type": "application/json",
       ...options.headers
     }
@@ -36,7 +115,7 @@ async function loadCloudProjects() {
   try {
     const cloudProjects = await supabaseRequest("project_locations?select=*&order=created_at.desc");
 
-    if (!cloudProjects.length && localProjects.length) {
+    if (!cloudProjects.length && localProjects.length && userRole === "admin" && !isManagerView) {
       for (const project of [...localProjects].reverse()) {
         await supabaseRequest("project_locations", {
           method: "POST",
@@ -59,6 +138,7 @@ async function loadCloudProjects() {
     localStorage.setItem(storageKey, JSON.stringify(projects));
   } catch (error) {
     console.error(error);
+    projects = [];
     showToast("تعذر الاتصال بقاعدة البيانات السحابية");
   }
 
@@ -106,9 +186,10 @@ function coordinatesFromUrl(value) {
 
 function render() {
   recordCount.textContent = `${projects.length} ${projects.length === 1 ? "موقع" : "مواقع"}`;
+  const canEdit = userRole === "admin" && !isManagerView;
 
   if (!projects.length) {
-    projectList.innerHTML = '<div class="empty">لا توجد مواقع محفوظة بعد.<br />أدخل بيانات المشروع وحدد الموقع للبدء.</div>';
+    projectList.innerHTML = `<div class="empty">لا توجد مواقع محفوظة بعد.${canEdit ? "<br />أضف موقعًا للبدء." : ""}</div>`;
     return;
   }
 
@@ -124,7 +205,7 @@ function render() {
         <a href="${escapeAttribute(project.url)}" target="_blank" rel="noopener noreferrer">فتح في الخرائط</a>
         <button type="button" data-copy="${index}">نسخ الرابط</button>
         <button type="button" data-share="${index}">مشاركة</button>
-        <button type="button" data-edit="${index}">تعديل</button>
+        ${canEdit ? `<button type="button" data-edit="${index}">تعديل</button>` : ""}
       </div>
     </article>
   `).join("");
@@ -363,73 +444,44 @@ document.querySelector("#exportPdfButton").addEventListener("click", () => {
   document.title = previousTitle;
 });
 
-function escapeHtmlAttribute(value) {
-  return escapeHtml(value).replaceAll("'", "&#39;");
-}
+document.querySelector("#managerLinkButton").addEventListener("click", async () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("view", "manager");
+  await copyText(url.href);
+  showToast("تم نسخ رابط المدير؛ أرسله مع حساب مشاهدة فقط");
+});
 
-document.querySelector("#exportViewButton").addEventListener("click", () => {
-  if (!projects.length) {
-    showToast("لا توجد مواقع لإنشاء النسخة");
-    return;
+document.querySelector("#loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const message = document.querySelector("#loginMessage");
+  message.textContent = "جارٍ تسجيل الدخول...";
+
+  try {
+    const result = await authRequest("token?grant_type=password", {
+      email: data.get("email").trim(),
+      password: data.get("password")
+    });
+    authSession = {
+      ...result,
+      expires_at: Math.floor(Date.now() / 1000) + result.expires_in
+    };
+    localStorage.setItem(sessionKey, JSON.stringify(authSession));
+    message.textContent = "";
+    const loaded = await loadAuthorizedApp();
+    if (loaded) event.currentTarget.reset();
+  } catch (error) {
+    message.textContent = "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.";
   }
+});
 
-  const viewProjects = projects.map((project) => ({
-    name: project.name,
-    number: project.number,
-    city: project.city,
-    url: project.url
-  }));
+document.querySelector("#signOutButton").addEventListener("click", () => {
+  clearSession();
+  document.querySelector("#loginMessage").textContent = "";
+});
 
-  const safeJson = JSON.stringify(viewProjects).replaceAll("<", "\\u003c");
-  const viewHtml = `<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>الريف للاستشارات الهندسية - مواقع المشاريع</title>
-  <style>
-    *{box-sizing:border-box} body{margin:0;background:#f4f6f8;color:#172033;font-family:Arial,Tahoma,sans-serif}
-    main{width:min(760px,calc(100% - 24px));margin:auto;padding:24px 0}
-    h1{font-size:24px;margin:0 0 6px} .notice{margin:0 0 18px;color:#68738a}
-    .view-header{margin-bottom:18px}.view-header p{margin:0;font-size:16px;font-weight:bold;color:#68738a}
-    .view-header h1{margin:5px 0 0;font-size:24px}
-    .item{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:16px;margin-bottom:10px}
-    h2{font-size:16px;margin:0 0 5px} p{margin:0 0 12px;color:#68738a;font-size:14px}
-    a{display:inline-block;text-decoration:none;background:#1f6f78;color:#fff;border-radius:8px;padding:10px 14px;font-weight:bold}
-  </style>
-</head>
-<body>
-  <main>
-    <div class="view-header">
-      <p>الريف للاستشارات الهندسية</p>
-      <h1>مواقع المشاريع</h1>
-    </div>
-    <div id="list"></div>
-  </main>
-  <script>
-    const projects = ${safeJson};
-    const list = document.querySelector("#list");
-    list.innerHTML = projects.map((project) => {
-      const name = String(project.name).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-      const number = String(project.number).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-      const city = String(project.city).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-      const url = String(project.url).replaceAll('"',"&quot;").replaceAll("'","&#39;");
-      return '<article class="item"><h2>'+name+'</h2><p>'+number+' · '+city+'</p><a href="'+url+'" target="_blank" rel="noopener noreferrer">فتح في خرائط جوجل</a></article>';
-    }).join("");
-  </script>
-</body>
-</html>`;
-
-  const blob = new Blob([viewHtml], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "مواقع-المشروعات-للمشاهدة.html";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast("تم إنشاء نسخة مشاهدة للمدير");
+window.addEventListener("focus", () => {
+  if (authSession?.access_token && userRole) loadCloudProjects();
 });
 
 document.querySelector("#themeButton").addEventListener("click", () => {
@@ -441,4 +493,9 @@ if (localStorage.getItem("projectLocationsTheme") === "dark") {
   document.documentElement.classList.add("dark");
 }
 
-loadCloudProjects();
+if (authSession?.access_token) {
+  loadAuthorizedApp();
+} else {
+  document.querySelector("#authPanel").hidden = false;
+  document.querySelector("#appShell").hidden = true;
+}

@@ -45,6 +45,40 @@ body {
   padding: 28px 0 48px;
 }
 
+.auth-card {
+  width: min(420px, calc(100% - 32px));
+  margin: 8vh auto 0;
+  padding: 24px;
+}
+
+.auth-card h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+.auth-card > p:not(.eyebrow) {
+  color: var(--muted);
+}
+
+.auth-card form {
+  margin-top: 18px;
+}
+
+.auth-card form > button {
+  width: 100%;
+}
+
+.auth-message {
+  min-height: 20px;
+  margin: 0;
+  color: var(--danger);
+  line-height: 1.5;
+}
+
+.form-card[hidden] {
+  display: none;
+}
+
 .topbar,
 .card-heading,
 .actions,
@@ -353,6 +387,11 @@ button {
   .saved-card {
     min-height: 220px;
   }
+
+  .header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 @media (max-width: 520px) {
@@ -408,6 +447,10 @@ button {
 
   body {
     background: #ffffff;
+  }
+
+  #authPanel {
+    display: none !important;
   }
 
   .shell {

@@ -7,7 +7,25 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="shell">
+    <section id="authPanel" class="card auth-card">
+      <p class="eyebrow">الريف للاستشارات الهندسية</p>
+      <h1>مواقع المشاريع</h1>
+      <p>سجّل الدخول لعرض قائمة المواقع.</p>
+      <form id="loginForm" autocomplete="on">
+        <div class="field">
+          <label for="loginEmail">البريد الإلكتروني</label>
+          <input id="loginEmail" name="email" type="email" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">كلمة المرور</label>
+          <input id="loginPassword" name="password" type="password" required autocomplete="current-password" />
+        </div>
+        <button class="primary-button" type="submit">تسجيل الدخول</button>
+        <p id="loginMessage" class="auth-message" role="status"></p>
+      </form>
+    </section>
+
+    <main id="appShell" class="shell" hidden>
       <div class="print-header" hidden>
         <p>الريف للاستشارات الهندسية</p>
         <h1>مواقع المشاريع</h1>
@@ -18,13 +36,15 @@
           <h1>مواقع المشاريع</h1>
         </div>
         <div class="header-actions">
-          <button id="exportViewButton" class="primary-button" type="button">نسخة للمدير</button>
+          <button id="managerLinkButton" class="primary-button" type="button">نسخ رابط المدير</button>
+          <span id="roleBadge" class="badge"></span>
+          <button id="signOutButton" class="secondary-button" type="button">تسجيل الخروج</button>
           <button class="icon-button" id="themeButton" type="button" title="تغيير المظهر">◐</button>
         </div>
       </header>
 
       <section class="layout">
-        <div class="card form-card">
+        <div id="formCard" class="card form-card">
           <div class="card-heading">
             <h2>إضافة موقع</h2>
             <span id="recordCount" class="badge">0 مواقع</span>
