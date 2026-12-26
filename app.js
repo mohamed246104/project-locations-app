@@ -469,6 +469,34 @@ document.querySelector("#signOutButton").addEventListener("click", () => {
   document.querySelector("#loginMessage").textContent = "";
 });
 
+let installPrompt = null;
+const installButton = document.querySelector("#installButton");
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.textContent = "تثبيت التطبيق";
+});
+
+installButton.addEventListener("click", async () => {
+  if (!installPrompt) {
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    window.alert(isIos
+      ? "من قائمة المشاركة في Safari اختر «إضافة إلى الشاشة الرئيسية»."
+      : "من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».");
+    return;
+  }
+
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  installButton.hidden = true;
+});
+
 window.addEventListener("focus", () => {
   if (authSession?.access_token && userRole) loadCloudProjects();
 });
@@ -480,6 +508,12 @@ document.querySelector("#themeButton").addEventListener("click", () => {
 
 if (localStorage.getItem("projectLocationsTheme") === "dark") {
   document.documentElement.classList.add("dark");
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((error) => console.error("Service worker registration failed", error));
+  });
 }
 
 if (authSession?.access_token) {
