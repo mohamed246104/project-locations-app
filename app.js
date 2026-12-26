@@ -68,8 +68,7 @@ async function loadAuthorizedApp() {
     userRole = access[0].role;
     document.querySelector("#authPanel").hidden = true;
     document.querySelector("#appShell").hidden = false;
-    document.querySelector("#formCard").hidden = userRole !== "admin" || isManagerView;
-    document.querySelector("#managerLinkButton").hidden = userRole !== "admin";
+    document.querySelector("#formCard").hidden = userRole !== "admin";
     document.querySelector("#roleBadge").textContent = "حسابي";
     await loadCloudProjects();
     if (!window.cloudRefreshTimer) {
