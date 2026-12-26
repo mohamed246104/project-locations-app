@@ -314,7 +314,7 @@ document.querySelector("#exportPdfButton").addEventListener("click", () => {
   }
 
   const previousTitle = document.title;
-  document.title = "قائمة مواقع المشروعات";
+  document.title = "قائمة مواقع المشاريع";
   window.print();
   document.title = previousTitle;
 });
@@ -342,7 +342,7 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>مواقع المشروعات - نسخة مشاهدة</title>
+  <title>مواقع المشاريع - نسخة مشاهدة</title>
   <style>
     *{box-sizing:border-box} body{margin:0;background:#f4f6f8;color:#172033;font-family:Arial,Tahoma,sans-serif}
     main{width:min(760px,calc(100% - 24px));margin:auto;padding:24px 0}
@@ -354,7 +354,7 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
 </head>
 <body>
   <main>
-    <h1>مواقع المشروعات</h1>
+    <h1>مواقع المشاريع</h1>
     <p class="notice">نسخة مشاهدة فقط - لا يمكن الإضافة أو التعديل</p>
     <div id="list"></div>
   </main>
