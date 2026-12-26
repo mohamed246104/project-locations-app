@@ -7,6 +7,7 @@ const toast = document.querySelector("#toast");
 const storageKey = "projectLocations";
 
 let projects = JSON.parse(localStorage.getItem(storageKey) || "[]");
+let editingIndex = null;
 
 function showToast(message) {
   toast.textContent = message;
@@ -67,6 +68,7 @@ function render() {
         <a href="${escapeAttribute(project.url)}" target="_blank" rel="noopener noreferrer">فتح في الخرائط</a>
         <button type="button" data-copy="${index}">نسخ الرابط</button>
         <button type="button" data-share="${index}">مشاركة</button>
+        <button type="button" data-edit="${index}">تعديل</button>
         <button type="button" data-delete="${index}">حذف</button>
       </div>
     </article>
@@ -95,6 +97,38 @@ async function copyText(text) {
     textarea.select();
     document.execCommand("copy");
     textarea.remove();
+  }
+}
+
+function resetEditMode() {
+  editingIndex = null;
+  form.reset();
+  document.querySelector("#submitButton").textContent = "حفظ الموقع";
+  document.querySelector("#cancelEditButton").hidden = true;
+  document.querySelector("#projectName").focus();
+  coordinatesPanel.hidden = true;
+  latitudeInput.value = "";
+  longitudeInput.value = "";
+}
+
+function startEdit(index) {
+  const project = projects[index];
+  editingIndex = index;
+  document.querySelector("#projectName").value = project.name;
+  document.querySelector("#projectNumber").value = project.number;
+  document.querySelector("#city").value = project.city;
+  locationUrl.value = project.url;
+  document.querySelector("#submitButton").textContent = "حفظ التعديل";
+  document.querySelector("#cancelEditButton").hidden = false;
+  document.querySelector("#projectName").focus();
+  locationHint.textContent = "أنت تعدل بيانات الموقع المحفوظ.";
+
+  const coordinates = project.coordinates || coordinatesFromUrl(project.url);
+  if (coordinates) {
+    const [latitude, longitude] = coordinates.split(",").map((value) => value.trim());
+    latitudeInput.value = latitude;
+    longitudeInput.value = longitude;
+    coordinatesPanel.hidden = false;
   }
 }
 
@@ -182,26 +216,45 @@ form.addEventListener("submit", (event) => {
     return;
   }
 
-  projects.unshift({
-    name,
-    number,
-    city,
-    url,
-    coordinates: coordinatesFromUrl(url),
-    createdAt: new Date().toISOString()
-  });
+  const wasEditing = editingIndex !== null;
+
+  if (wasEditing) {
+    projects[editingIndex] = {
+      ...projects[editingIndex],
+      name,
+      number,
+      city,
+      url,
+      coordinates: coordinatesFromUrl(url),
+      updatedAt: new Date().toISOString()
+    };
+  } else {
+    projects.unshift({
+      name,
+      number,
+      city,
+      url,
+      coordinates: coordinatesFromUrl(url),
+      createdAt: new Date().toISOString()
+    });
+  }
 
   localStorage.setItem(storageKey, JSON.stringify(projects));
-  form.reset();
+  resetEditMode();
   locationHint.textContent = "يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.";
   render();
-  showToast("تم حفظ الموقع");
+  showToast(wasEditing ? "تم تعديل الموقع" : "تم حفظ الموقع");
 });
 
 projectList.addEventListener("click", async (event) => {
   const copyButton = event.target.closest("[data-copy]");
   const shareButton = event.target.closest("[data-share]");
+  const editButton = event.target.closest("[data-edit]");
   const deleteButton = event.target.closest("[data-delete]");
+
+  if (editButton) {
+    startEdit(Number(editButton.dataset.edit));
+  }
 
   if (copyButton) {
     const project = projects[Number(copyButton.dataset.copy)];
@@ -246,6 +299,12 @@ document.querySelector("#clearButton").addEventListener("click", () => {
     render();
     showToast("تم مسح المواقع");
   }
+});
+
+document.querySelector("#cancelEditButton").addEventListener("click", () => {
+  resetEditMode();
+  locationHint.textContent = "يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.";
+  showToast("تم إلغاء التعديل");
 });
 
 document.querySelector("#exportPdfButton").addEventListener("click", () => {
