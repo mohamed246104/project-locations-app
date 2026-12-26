@@ -319,6 +319,71 @@ document.querySelector("#exportPdfButton").addEventListener("click", () => {
   document.title = previousTitle;
 });
 
+function escapeHtmlAttribute(value) {
+  return escapeHtml(value).replaceAll("'", "&#39;");
+}
+
+document.querySelector("#exportViewButton").addEventListener("click", () => {
+  if (!projects.length) {
+    showToast("لا توجد مواقع لإنشاء النسخة");
+    return;
+  }
+
+  const viewProjects = projects.map((project) => ({
+    name: project.name,
+    number: project.number,
+    city: project.city,
+    url: project.url
+  }));
+
+  const safeJson = JSON.stringify(viewProjects).replaceAll("<", "\\u003c");
+  const viewHtml = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مواقع المشروعات - نسخة مشاهدة</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#f4f6f8;color:#172033;font-family:Arial,Tahoma,sans-serif}
+    main{width:min(760px,calc(100% - 24px));margin:auto;padding:24px 0}
+    h1{font-size:24px;margin:0 0 6px} .notice{margin:0 0 18px;color:#68738a}
+    .item{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:16px;margin-bottom:10px}
+    h2{font-size:16px;margin:0 0 5px} p{margin:0 0 12px;color:#68738a;font-size:14px}
+    a{display:inline-block;text-decoration:none;background:#1f6f78;color:#fff;border-radius:8px;padding:10px 14px;font-weight:bold}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>مواقع المشروعات</h1>
+    <p class="notice">نسخة مشاهدة فقط - لا يمكن الإضافة أو التعديل</p>
+    <div id="list"></div>
+  </main>
+  <script>
+    const projects = ${safeJson};
+    const list = document.querySelector("#list");
+    list.innerHTML = projects.map((project) => {
+      const name = String(project.name).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      const number = String(project.number).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      const city = String(project.city).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      const url = String(project.url).replaceAll('"',"&quot;").replaceAll("'","&#39;");
+      return '<article class="item"><h2>'+name+'</h2><p>'+number+' · '+city+'</p><a href="'+url+'" target="_blank" rel="noopener noreferrer">فتح في خرائط جوجل</a></article>';
+    }).join("");
+  </script>
+</body>
+</html>`;
+
+  const blob = new Blob([viewHtml], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "مواقع-المشروعات-للمشاهدة.html";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast("تم إنشاء نسخة مشاهدة للمدير");
+});
+
 document.querySelector("#themeButton").addEventListener("click", () => {
   document.documentElement.classList.toggle("dark");
   localStorage.setItem("projectLocationsTheme", document.documentElement.classList.contains("dark") ? "dark" : "light");
