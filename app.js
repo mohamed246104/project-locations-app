@@ -347,6 +347,8 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
     *{box-sizing:border-box} body{margin:0;background:#f4f6f8;color:#172033;font-family:Arial,Tahoma,sans-serif}
     main{width:min(760px,calc(100% - 24px));margin:auto;padding:24px 0}
     h1{font-size:24px;margin:0 0 6px} .notice{margin:0 0 18px;color:#68738a}
+    .view-header{margin-bottom:18px}.view-header p{margin:0;font-size:16px;font-weight:bold;color:#68738a}
+    .view-header h1{margin:5px 0 0;font-size:24px}
     .item{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:16px;margin-bottom:10px}
     h2{font-size:16px;margin:0 0 5px} p{margin:0 0 12px;color:#68738a;font-size:14px}
     a{display:inline-block;text-decoration:none;background:#1f6f78;color:#fff;border-radius:8px;padding:10px 14px;font-weight:bold}
@@ -354,8 +356,10 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
 </head>
 <body>
   <main>
-    <h1>الريف للاستشارات الهندسية</h1>
-    <h2>مواقع المشاريع</h2>
+    <div class="view-header">
+      <p>الريف للاستشارات الهندسية</p>
+      <h1>مواقع المشاريع</h1>
+    </div>
     <div id="list"></div>
   </main>
   <script>

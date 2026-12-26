@@ -416,6 +416,26 @@ button {
     padding: 0;
   }
 
+  .print-header {
+    display: block !important;
+    margin-bottom: 14px;
+  }
+
+  .print-header p,
+  .print-header h1 {
+    margin: 0;
+  }
+
+  .print-header p {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .print-header h1 {
+    margin-top: 4px;
+    font-size: 22px;
+  }
+
   .topbar,
   .form-card,
   .saved-actions,
@@ -435,6 +455,10 @@ button {
 
   .card-heading {
     margin-bottom: 14px;
+  }
+
+  .saved-card .card-heading {
+    display: none !important;
   }
 
   .project-list {
