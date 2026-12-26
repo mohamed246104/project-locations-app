@@ -342,7 +342,7 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>مواقع المشاريع - نسخة مشاهدة</title>
+  <title>الريف للاستشارات الهندسية - مواقع المشاريع</title>
   <style>
     *{box-sizing:border-box} body{margin:0;background:#f4f6f8;color:#172033;font-family:Arial,Tahoma,sans-serif}
     main{width:min(760px,calc(100% - 24px));margin:auto;padding:24px 0}
@@ -354,7 +354,8 @@ document.querySelector("#exportViewButton").addEventListener("click", () => {
 </head>
 <body>
   <main>
-    <h1>مواقع المشاريع</h1>
+    <h1>الريف للاستشارات الهندسية</h1>
+    <h2>مواقع المشاريع</h2>
     <div id="list"></div>
   </main>
   <script>
