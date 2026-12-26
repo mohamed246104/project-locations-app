@@ -1,0 +1,260 @@
+const form = document.querySelector("#projectForm");
+const projectList = document.querySelector("#projectList");
+const recordCount = document.querySelector("#recordCount");
+const locationUrl = document.querySelector("#locationUrl");
+const locationHint = document.querySelector("#locationHint");
+const toast = document.querySelector("#toast");
+const storageKey = "projectLocations";
+
+let projects = JSON.parse(localStorage.getItem(storageKey) || "[]");
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
+  window.clearTimeout(showToast.timer);
+  showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 2200);
+}
+
+function normalizeGoogleMapsUrl(value) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  try {
+    const url = new URL(trimmed);
+    if (url.hostname.includes("google.") || url.hostname.includes("google")) {
+      return url.href;
+    }
+  } catch (_) {}
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trimmed)}`;
+}
+
+function coordinatesFromUrl(value) {
+  try {
+    const url = new URL(value);
+    const query = url.searchParams.get("query");
+    if (query && /^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(query)) {
+      return query;
+    }
+
+    const coordinateMatch = value.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (coordinateMatch) return `${coordinateMatch[1]},${coordinateMatch[2]}`;
+
+    const placeMatch = value.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (placeMatch) return `${placeMatch[1]},${placeMatch[2]}`;
+  } catch (_) {}
+
+  return "";
+}
+
+function render() {
+  recordCount.textContent = `${projects.length} ${projects.length === 1 ? "موقع" : "مواقع"}`;
+
+  if (!projects.length) {
+    projectList.innerHTML = '<div class="empty">لا توجد مواقع محفوظة بعد.<br />أدخل بيانات المشروع وحدد الموقع للبدء.</div>';
+    return;
+  }
+
+  projectList.innerHTML = projects.map((project, index) => `
+    <article class="project-item">
+      <div class="project-main">
+        <div class="project-info">
+          <h3>${escapeHtml(project.name)}</h3>
+          <p>${escapeHtml(project.number)} · ${escapeHtml(project.city)}</p>
+        </div>
+      </div>
+      <div class="project-actions">
+        <a href="${escapeAttribute(project.url)}" target="_blank" rel="noopener noreferrer">فتح في الخرائط</a>
+        <button type="button" data-copy="${index}">نسخ الرابط</button>
+        <button type="button" data-share="${index}">مشاركة</button>
+        <button type="button" data-delete="${index}">حذف</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function escapeAttribute(value) {
+  return escapeHtml(value).replaceAll("'", "&#39;");
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_) {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    textarea.remove();
+  }
+}
+
+document.querySelector("#openMapsButton").addEventListener("click", () => {
+  const city = document.querySelector("#city").value.trim();
+  const name = document.querySelector("#projectName").value.trim();
+  const query = [name, city].filter(Boolean).join(" ");
+  const url = query
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+    : "https://www.google.com/maps";
+  window.open(url, "_blank", "noopener,noreferrer");
+  locationHint.textContent = "افتح الموقع في الخريطة، ثم انسخ رابط المشاركة والصقه هنا.";
+});
+
+const coordinatesPanel = document.querySelector("#coordinatesPanel");
+const latitudeInput = document.querySelector("#latitude");
+const longitudeInput = document.querySelector("#longitude");
+
+document.querySelector("#applyCoordinatesButton").addEventListener("click", () => {
+  const latitude = latitudeInput.value.trim();
+  const longitude = longitudeInput.value.trim();
+  const latitudeNumber = Number(latitude);
+  const longitudeNumber = Number(longitude);
+
+  if (!latitude || !longitude || !Number.isFinite(latitudeNumber) || !Number.isFinite(longitudeNumber)
+    || latitudeNumber < -90 || latitudeNumber > 90 || longitudeNumber < -180 || longitudeNumber > 180) {
+    showToast("أدخل إحداثيات صحيحة");
+    return;
+  }
+
+  locationUrl.value = `https://www.google.com/maps/search/?api=1&query=${latitudeNumber},${longitudeNumber}`;
+  locationHint.textContent = `الإحداثيات المحددة: ${latitudeNumber}, ${longitudeNumber}`;
+  showToast("تم تطبيق الإحداثيات");
+});
+
+locationUrl.addEventListener("change", () => {
+  const coordinates = coordinatesFromUrl(locationUrl.value);
+  if (!coordinates) return;
+
+  const [latitude, longitude] = coordinates.split(",").map((value) => value.trim());
+  latitudeInput.value = latitude;
+  longitudeInput.value = longitude;
+  coordinatesPanel.hidden = false;
+  locationHint.textContent = "راجع الإحداثيات الظاهرة ثم اضغط تطبيق الإحداثيات.";
+});
+
+document.querySelector("#locateButton").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    showToast("تحديد الموقع غير مدعوم في هذا المتصفح");
+    return;
+  }
+
+  locationHint.textContent = "جارٍ تحديد الموقع...";
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      locationUrl.value = `https://www.google.com/maps/search/?api=1&query=${coords.latitude},${coords.longitude}`;
+      latitudeInput.value = coords.latitude.toFixed(6);
+      longitudeInput.value = coords.longitude.toFixed(6);
+      coordinatesPanel.hidden = false;
+      locationHint.textContent = `تم تحديد موقع تقريبي بدقة ${Math.round(coords.accuracy)} متر. راجع الإحداثيات من الخريطة قبل الحفظ.`;
+      showToast("تم تحديد الموقع");
+    },
+    (error) => {
+      const message = error.code === 1
+        ? "يرجى السماح للموقع بالوصول إلى موقعك"
+        : "تعذر تحديد الموقع الحالي";
+      locationHint.textContent = message;
+      showToast(message);
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+
+  const data = new FormData(form);
+  const name = data.get("projectName").trim();
+  const number = data.get("projectNumber").trim();
+  const city = data.get("city").trim();
+  const url = normalizeGoogleMapsUrl(data.get("locationUrl"));
+
+  if (!name || !number || !city || !url) {
+    showToast("يرجى تعبئة جميع الحقول");
+    return;
+  }
+
+  projects.unshift({
+    name,
+    number,
+    city,
+    url,
+    coordinates: coordinatesFromUrl(url),
+    createdAt: new Date().toISOString()
+  });
+
+  localStorage.setItem(storageKey, JSON.stringify(projects));
+  form.reset();
+  locationHint.textContent = "يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.";
+  render();
+  showToast("تم حفظ الموقع");
+});
+
+projectList.addEventListener("click", async (event) => {
+  const copyButton = event.target.closest("[data-copy]");
+  const shareButton = event.target.closest("[data-share]");
+  const deleteButton = event.target.closest("[data-delete]");
+
+  if (copyButton) {
+    const project = projects[Number(copyButton.dataset.copy)];
+    await copyText(project.url);
+    showToast("تم نسخ الرابط");
+  }
+
+  if (shareButton) {
+    const project = projects[Number(shareButton.dataset.share)];
+    const shareData = {
+      title: `${project.name} - ${project.number}`,
+      text: `مشروع: ${project.name}\nالرقم: ${project.number}\nالمدينة: ${project.city}`,
+      url: project.url
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        showToast("تمت المشاركة");
+      } catch (error) {
+        if (error.name !== "AbortError") showToast("تعذر فتح قائمة المشاركة");
+      }
+    } else {
+      await copyText(`${shareData.text}\n${shareData.url}`);
+      showToast("تم نسخ تفاصيل الموقع للمشاركة");
+    }
+  }
+
+  if (deleteButton) {
+    projects.splice(Number(deleteButton.dataset.delete), 1);
+    localStorage.setItem(storageKey, JSON.stringify(projects));
+    render();
+    showToast("تم حذف الموقع");
+  }
+});
+
+document.querySelector("#clearButton").addEventListener("click", () => {
+  if (!projects.length) return;
+  if (window.confirm("هل تريد مسح جميع المواقع المحفوظة؟")) {
+    projects = [];
+    localStorage.removeItem(storageKey);
+    render();
+    showToast("تم مسح المواقع");
+  }
+});
+
+document.querySelector("#themeButton").addEventListener("click", () => {
+  document.documentElement.classList.toggle("dark");
+  localStorage.setItem("projectLocationsTheme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+});
+
+if (localStorage.getItem("projectLocationsTheme") === "dark") {
+  document.documentElement.classList.add("dark");
+}
+
+render();

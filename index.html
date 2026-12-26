@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>مواقع المشروعات</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">إدارة المواقع</p>
+          <h1>مواقع المشروعات</h1>
+        </div>
+        <button class="icon-button" id="themeButton" type="button" title="تغيير المظهر">◐</button>
+      </header>
+
+      <section class="layout">
+        <div class="card form-card">
+          <div class="card-heading">
+            <h2>إضافة موقع</h2>
+            <span id="recordCount" class="badge">0 مواقع</span>
+          </div>
+
+          <form id="projectForm" autocomplete="off">
+            <div class="field">
+              <label for="projectName">اسم المشروع</label>
+              <input id="projectName" name="projectName" required placeholder="مثال: مشروع النخيل" />
+            </div>
+
+            <div class="field">
+              <label for="projectNumber">رقم المشروع</label>
+              <input id="projectNumber" name="projectNumber" required placeholder="مثال: PRJ-1024" />
+            </div>
+
+            <div class="field">
+              <label for="city">المدينة</label>
+              <input id="city" name="city" required placeholder="مثال: عمان" />
+            </div>
+
+            <div class="field">
+              <label for="locationUrl">رابط الموقع</label>
+              <div class="location-row">
+                <input id="locationUrl" name="locationUrl" required dir="ltr" placeholder="الصق رابط Google Maps هنا" />
+                <button id="openMapsButton" class="secondary-button" type="button">فتح الخرائط</button>
+              </div>
+              <small id="locationHint">يمكنك لصق رابط مشاركة الموقع أو تحديد الموقع الحالي.</small>
+            </div>
+
+            <div class="coordinates-panel" id="coordinatesPanel" hidden>
+              <div class="field">
+                <label for="latitude">خط العرض</label>
+                <input id="latitude" dir="ltr" inputmode="decimal" placeholder="مثال: 31.9539" />
+              </div>
+              <div class="field">
+                <label for="longitude">خط الطول</label>
+                <input id="longitude" dir="ltr" inputmode="decimal" placeholder="مثال: 35.9106" />
+              </div>
+              <button id="applyCoordinatesButton" class="secondary-button" type="button">تطبيق الإحداثيات</button>
+            </div>
+
+            <div class="actions">
+              <button id="locateButton" class="secondary-button" type="button">تحديد الموقع الحالي</button>
+              <button class="primary-button" type="submit">حفظ الموقع</button>
+            </div>
+          </form>
+        </div>
+
+        <aside class="card saved-card">
+          <div class="card-heading">
+            <h2>المواقع المحفوظة</h2>
+            <button id="clearButton" class="text-button" type="button">مسح الكل</button>
+          </div>
+          <div id="projectList" class="project-list"></div>
+        </aside>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
