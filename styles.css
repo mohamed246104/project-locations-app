@@ -443,6 +443,13 @@ button {
     display: none !important;
   }
 
+  .card-heading,
+  .saved-card .card-heading,
+  .topbar h1,
+  .topbar .eyebrow {
+    display: none !important;
+  }
+
   .layout {
     display: block;
   }
