@@ -1,11 +1,10 @@
-const CACHE_NAME = "project-locations-shell-v1";
+const CACHE_NAME = "project-locations-shell-v2";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
-  "./icon.svg",
   "./icon-192.png",
   "./icon-512.png"
 ];
